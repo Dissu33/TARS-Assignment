@@ -9,10 +9,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { ArrowLeft, Send, ChevronDown, Users } from "lucide-react";
+import { ArrowLeft, Send, ChevronDown, Users, AlertCircle, RefreshCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MessageBubble } from "@/components/chat/MessageBubble";
 import { TypingIndicatorBar } from "@/components/chat/TypingIndicatorBar";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "sonner";
 
 interface ChatAreaProps {
     conversationId: Id<"conversations">;
@@ -25,13 +27,15 @@ interface ChatAreaProps {
     onBack?: () => void;
 }
 
-const EMOJIS = ["👍", "❤️", "😂", "😮", "😢"];
+const EMOJIS = ["👍", "❤️", "😂", "😮",];
 
 export function ChatArea({ conversationId, currentUser, onBack }: ChatAreaProps) {
     const { user } = useUser();
     const [messageText, setMessageText] = useState("");
     const [showScrollButton, setShowScrollButton] = useState(false);
     const [hasNewMessages, setHasNewMessages] = useState(false);
+    const [isSending, setIsSending] = useState(false);
+    const [sendError, setSendError] = useState<{ text: string } | null>(null);
     const scrollAreaRef = useRef<HTMLDivElement>(null);
     const bottomRef = useRef<HTMLDivElement>(null);
     const isAtBottomRef = useRef(true);
@@ -109,11 +113,14 @@ export function ChatArea({ conversationId, currentUser, onBack }: ChatAreaProps)
         }, 2000);
     };
 
-    const handleSend = async () => {
-        const text = messageText.trim();
+    const handleSend = async (retryText?: string) => {
+        const text = retryText ?? messageText.trim();
         if (!text) return;
 
-        setMessageText("");
+        if (!retryText) setMessageText("");
+        setSendError(null);
+        setIsSending(true);
+
         if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
         setTyping({ conversationId, userId: currentUser._id, isTyping: false });
 
@@ -128,6 +135,10 @@ export function ChatArea({ conversationId, currentUser, onBack }: ChatAreaProps)
             setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
         } catch (err) {
             console.error("Failed to send message:", err);
+            setSendError({ text });
+            toast.error("Failed to send message. Please try again.");
+        } finally {
+            setIsSending(false);
         }
     };
 
@@ -200,22 +211,25 @@ export function ChatArea({ conversationId, currentUser, onBack }: ChatAreaProps)
                 >
                     {!messages ? (
                         // Loading skeleton
-                        <div className="space-y-4">
-                            {Array.from({ length: 6 }).map((_, i) => (
+                        <div className="space-y-6">
+                            {Array.from({ length: 8 }).map((_, i) => (
                                 <div
                                     key={i}
                                     className={cn(
-                                        "flex items-end gap-2 animate-pulse",
-                                        i % 2 === 0 ? "justify-start" : "justify-end"
+                                        "flex items-end gap-3",
+                                        i % 2 === 0 ? "flex-row" : "flex-row-reverse"
                                     )}
                                 >
-                                    {i % 2 === 0 && <div className="w-7 h-7 rounded-full bg-muted flex-shrink-0" />}
-                                    <div
-                                        className={cn(
-                                            "h-10 rounded-2xl bg-muted",
-                                            i % 2 === 0 ? "w-48" : "w-36"
-                                        )}
-                                    />
+                                    {i % 2 === 0 && <Skeleton className="w-8 h-8 rounded-full flex-shrink-0" />}
+                                    <div className="space-y-1 max-w-[70%]">
+                                        <Skeleton
+                                            className={cn(
+                                                "h-10 rounded-2xl",
+                                                i % 2 === 0 ? "w-48 rounded-bl-none" : "w-64 rounded-br-none"
+                                            )}
+                                        />
+                                        <Skeleton className="h-3 w-12 rounded mx-1" />
+                                    </div>
                                 </div>
                             ))}
                         </div>
@@ -270,6 +284,30 @@ export function ChatArea({ conversationId, currentUser, onBack }: ChatAreaProps)
                                 <TypingIndicatorBar users={typingUsers.filter(Boolean) as any[]} />
                             )}
 
+                            {/* Error state */}
+                            {sendError && (
+                                <div className="flex justify-end gap-2 mb-4 animate-in fade-in slide-in-from-bottom-2">
+                                    <div className="flex flex-col items-end gap-1 max-w-[70%]">
+                                        <div className="bg-destructive/10 border border-destructive/20 text-destructive-foreground px-3 py-2 rounded-2xl rounded-br-none text-sm relative group">
+                                            <p className="opacity-70 line-through truncate">{sendError.text}</p>
+                                            <div className="flex items-center gap-1.5 mt-1 text-[10px] font-medium text-destructive">
+                                                <AlertCircle className="h-3 w-3" />
+                                                Failed to send
+                                            </div>
+                                        </div>
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-7 px-2 text-xs gap-1 hover:bg-destructive/5 hover:text-destructive"
+                                            onClick={() => handleSend(sendError.text)}
+                                        >
+                                            <RefreshCcw className="h-3 w-3" />
+                                            Retry
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
+
                             <div ref={bottomRef} />
                         </>
                     )}
@@ -306,17 +344,21 @@ export function ChatArea({ conversationId, currentUser, onBack }: ChatAreaProps)
                         />
                     </div>
                     <Button
-                        onClick={handleSend}
-                        disabled={!messageText.trim()}
+                        onClick={() => handleSend()}
+                        disabled={!messageText.trim() || isSending}
                         size="icon"
                         className={cn(
                             "h-11 w-11 rounded-xl flex-shrink-0 transition-all",
-                            messageText.trim()
+                            messageText.trim() && !isSending
                                 ? "bg-primary text-primary-foreground"
                                 : "bg-muted text-muted-foreground cursor-not-allowed"
                         )}
                     >
-                        <Send className="h-4 w-4" />
+                        {isSending ? (
+                            <RefreshCcw className="h-4 w-4 animate-spin" />
+                        ) : (
+                            <Send className="h-4 w-4" />
+                        )}
                     </Button>
                 </div>
             </div>

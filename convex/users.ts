@@ -16,7 +16,7 @@ export const upsertUser = mutation({
             .unique();
 
         if (existing) {
-            await ctx.db.patch(existing._id, {
+            await ctx.db.patch(existing._id, { 
                 name: args.name,
                 email: args.email,
                 imageUrl: args.imageUrl,

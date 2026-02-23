@@ -10,11 +10,12 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Search, MessageSquarePlus, LogOut, Users } from "lucide-react";
+import { Search, MessageSquarePlus, LogOut, Users, RefreshCw } from "lucide-react";
 import { useClerk } from "@clerk/nextjs";
 import { formatConversationTime } from "@/lib/formatTime";
 import { cn } from "@/lib/utils";
 import { NewConversationModal } from "@/components/chat/NewConversationModal";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface SidebarProps {
     selectedConversationId: Id<"conversations"> | null;
@@ -114,12 +115,15 @@ export function Sidebar({ selectedConversationId, onSelectConversation }: Sideba
                     {!conversations ? (
                         // Skeleton loading state
                         <div className="space-y-1 p-1">
-                            {Array.from({ length: 5 }).map((_, i) => (
-                                <div key={i} className="flex items-center gap-3 p-3 rounded-xl animate-pulse">
-                                    <div className="w-10 h-10 rounded-full bg-muted flex-shrink-0" />
-                                    <div className="flex-1 space-y-1.5">
-                                        <div className="h-3 bg-muted rounded w-3/4" />
-                                        <div className="h-2.5 bg-muted rounded w-1/2" />
+                            {Array.from({ length: 6 }).map((_, i) => (
+                                <div key={i} className="flex items-center gap-3 p-3 rounded-xl">
+                                    <Skeleton className="w-10 h-10 rounded-full flex-shrink-0" />
+                                    <div className="flex-1 space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <Skeleton className="h-4 w-3/4 rounded" />
+                                            <Skeleton className="h-3 w-1/4 rounded" />
+                                        </div>
+                                        <Skeleton className="h-3 w-full rounded" />
                                     </div>
                                 </div>
                             ))}

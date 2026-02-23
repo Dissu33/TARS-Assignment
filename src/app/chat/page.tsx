@@ -35,12 +35,19 @@ export default function ChatPage() {
     if (!isLoaded || !currentUser) {
         return (
             <div className="h-screen flex items-center justify-center bg-background">
-                <div className="flex flex-col items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center animate-pulse">
-                        <MessageSquare className="w-6 h-6 text-primary-foreground" />
+                <div className="flex flex-col items-center gap-4">
+                    <div className="relative">
+                        <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
+                            <MessageSquare className="w-8 h-8 text-primary animate-pulse" />
+                        </div>
+                        <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-background rounded-full flex items-center justify-center shadow-sm">
+                            <div className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                        </div>
                     </div>
-                    <div className="animate-spin w-5 h-5 border-2 border-primary border-t-transparent rounded-full" />
-                    <p className="text-sm text-muted-foreground">Loading Tars Chat...</p>
+                    <div className="space-y-2 text-center">
+                        <h3 className="text-lg font-semibold text-foreground">Tars Chat</h3>
+                        <p className="text-xs text-muted-foreground animate-pulse">Initializing secure connection...</p>
+                    </div>
                 </div>
             </div>
         );

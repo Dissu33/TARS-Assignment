@@ -9,8 +9,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Search, X, Users, Check } from "lucide-react";
+import { Search, X, Users, Check, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "sonner";
 
 interface NewConversationModalProps {
     open: boolean;
@@ -34,6 +36,7 @@ export function NewConversationModal({
     const [isGroup, setIsGroup] = useState(false);
     const [selectedUsers, setSelectedUsers] = useState<{ _id: Id<"users">; name: string }[]>([]);
     const [groupName, setGroupName] = useState("");
+    const [isCreating, setIsCreating] = useState(false);
 
     const users = useQuery(api.users.getAllUsers, {
         currentClerkId: user?.id ?? "",
@@ -60,23 +63,39 @@ export function NewConversationModal({
     };
 
     const handleOpenDM = async (targetUser: { _id: Id<"users"> }) => {
-        const convId = await getOrCreateConversation({
-            currentUserId: currentUser._id,
-            otherUserId: targetUser._id,
-        });
-        onSelectConversation(convId);
-        handleClose();
+        setIsCreating(true);
+        try {
+            const convId = await getOrCreateConversation({
+                currentUserId: currentUser._id,
+                otherUserId: targetUser._id,
+            });
+            onSelectConversation(convId);
+            handleClose();
+        } catch (err) {
+            console.error("Failed to create conversation:", err);
+            toast.error("Could not start conversation. Please try again.");
+        } finally {
+            setIsCreating(false);
+        }
     };
 
     const handleCreateGroup = async () => {
         if (selectedUsers.length < 2 || !groupName.trim()) return;
-        const convId = await createGroup({
-            creatorId: currentUser._id,
-            memberIds: selectedUsers.map((u) => u._id),
-            groupName: groupName.trim(),
-        });
-        onSelectConversation(convId);
-        handleClose();
+        setIsCreating(true);
+        try {
+            const convId = await createGroup({
+                creatorId: currentUser._id,
+                memberIds: selectedUsers.map((u) => u._id),
+                groupName: groupName.trim(),
+            });
+            onSelectConversation(convId);
+            handleClose();
+        } catch (err) {
+            console.error("Failed to create group:", err);
+            toast.error("Could not create group. Please try again.");
+        } finally {
+            setIsCreating(false);
+        }
     };
 
     const handleClose = () => {
@@ -162,8 +181,16 @@ export function NewConversationModal({
                 {/* User list */}
                 <ScrollArea className="flex-1 min-h-0">
                     {!users ? (
-                        <div className="flex items-center justify-center py-8">
-                            <div className="animate-spin w-5 h-5 border-2 border-primary border-t-transparent rounded-full" />
+                        <div className="p-3 space-y-3">
+                            {Array.from({ length: 5 }).map((_, i) => (
+                                <div key={i} className="flex items-center gap-3">
+                                    <Skeleton className="h-9 w-9 rounded-full flex-shrink-0" />
+                                    <div className="flex-1 space-y-2">
+                                        <Skeleton className="h-4 w-3/4 rounded" />
+                                        <Skeleton className="h-3 w-1/2 rounded" />
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                     ) : users.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-10 text-center px-4">
@@ -181,11 +208,13 @@ export function NewConversationModal({
                                     <button
                                         key={u._id}
                                         onClick={() => handleSelectUser(u)}
+                                        disabled={isCreating}
                                         className={cn(
                                             "w-full flex items-center gap-3 p-2.5 rounded-xl transition-colors",
                                             isSelected
                                                 ? "bg-primary/15 text-foreground"
-                                                : "hover:bg-accent text-foreground"
+                                                : "hover:bg-accent text-foreground",
+                                            isCreating && "opacity-50 cursor-not-allowed"
                                         )}
                                     >
                                         <div className="relative flex-shrink-0">
@@ -203,14 +232,15 @@ export function NewConversationModal({
                                             <p className="text-sm font-medium truncate">{u.name}</p>
                                             <p className="text-xs text-muted-foreground truncate">{u.email}</p>
                                         </div>
-                                        {isGroup && isSelected && (
+                                        {isGroup && isSelected ? (
                                             <Check className="h-4 w-4 text-primary flex-shrink-0" />
-                                        )}
-                                        {u.isOnline && (
+                                        ) : !isGroup && isCreating ? (
+                                            <Loader2 className="h-4 w-4 text-primary animate-spin flex-shrink-0" />
+                                        ) : u.isOnline ? (
                                             <span className={cn("text-xs text-green-500", isGroup && isSelected ? "hidden" : "")}>
                                                 Online
                                             </span>
-                                        )}
+                                        ) : null}
                                     </button>
                                 );
                             })}
@@ -223,9 +253,12 @@ export function NewConversationModal({
                     <div className="p-3 border-t border-border">
                         <Button
                             className="w-full"
-                            disabled={selectedUsers.length < 2 || !groupName.trim()}
+                            disabled={selectedUsers.length < 2 || !groupName.trim() || isCreating}
                             onClick={handleCreateGroup}
                         >
+                            {isCreating ? (
+                                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                            ) : null}
                             Create Group ({selectedUsers.length} members)
                         </Button>
                     </div>

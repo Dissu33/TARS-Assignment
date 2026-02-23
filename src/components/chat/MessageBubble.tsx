@@ -5,11 +5,12 @@ import { api } from "../../../convex/_generated/api";
 import { Id } from "../../../convex/_generated/dataModel";
 import { useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Trash2 } from "lucide-react";
+import { Trash2, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatMessageTime } from "@/lib/formatTime";
+import { toast } from "sonner";
 
-const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢"];
+const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "👺"];
 
 export interface MessageBubbleProps {
     message: any;
@@ -28,17 +29,22 @@ export function MessageBubble({
 }: MessageBubbleProps) {
     const [showReactions, setShowReactions] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     const deleteMessage = useMutation(api.messages.deleteMessage);
     const toggleReaction = useMutation(api.messages.toggleReaction);
 
     const handleDelete = async () => {
+        setIsDeleting(true);
         try {
             await deleteMessage({ messageId: message._id, userId: currentUserId });
+            setShowDeleteConfirm(false);
         } catch (e) {
             console.error(e);
+            toast.error("Failed to delete message.");
+        } finally {
+            setIsDeleting(false);
         }
-        setShowDeleteConfirm(false);
     };
 
     const handleReaction = async (emoji: string) => {
@@ -148,19 +154,25 @@ export function MessageBubble({
                 {/* Delete confirm */}
                 {showDeleteConfirm && (
                     <div className="flex items-center gap-1.5 mt-1 mr-1">
-                        <span className="text-xs text-muted-foreground">Delete?</span>
-                        <button
-                            onClick={handleDelete}
-                            className="text-xs text-destructive hover:underline font-medium"
-                        >
-                            Yes
-                        </button>
-                        <button
-                            onClick={() => setShowDeleteConfirm(false)}
-                            className="text-xs text-muted-foreground hover:underline"
-                        >
-                            No
-                        </button>
+                        <span className="text-xs text-muted-foreground whitespace-nowrap">Delete?</span>
+                        {isDeleting ? (
+                            <Loader2 className="h-3 w-3 animate-spin text-destructive" />
+                        ) : (
+                            <>
+                                <button
+                                    onClick={handleDelete}
+                                    className="text-xs text-destructive hover:underline font-medium"
+                                >
+                                    Yes
+                                </button>
+                                <button
+                                    onClick={() => setShowDeleteConfirm(false)}
+                                    className="text-xs text-muted-foreground hover:underline"
+                                >
+                                    No
+                                </button>
+                            </>
+                        )}
                     </div>
                 )}
 
